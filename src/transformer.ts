@@ -15,15 +15,17 @@ export function transform(rows: Row[], code: string): Row[] {
       const fn = ${code};
       return fn(row, index);
     `) as (row: Row, index: number) => any;
-
-    // Test if it works with a dummy row
-    transformFn({}, 0);
   } catch (e) {
-    // If that fails, try wrapping it as a function body
+    // If that fails, try wrapping it as a function body with return
     try {
-      transformFn = new Function('row', 'index', code) as (row: Row, index: number) => any;
+      transformFn = new Function('row', 'index', `return ${code}`) as (row: Row, index: number) => any;
     } catch (e2) {
-      throw new Error(`Invalid transform code: ${e instanceof Error ? e.message : String(e)}`);
+      // Last attempt: treat as function body
+      try {
+        transformFn = new Function('row', 'index', code) as (row: Row, index: number) => any;
+      } catch (e3) {
+        throw new Error(`Invalid transform code: ${e instanceof Error ? e.message : String(e)}`);
+      }
     }
   }
 
