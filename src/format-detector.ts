@@ -45,6 +45,26 @@ export function detectFormat(input: string): InputFormat {
     }
   }
 
+  // Check for TOML format
+  // TOML typically has:
+  // - Section headers with square brackets [section] or [[array]]
+  // - Key-value pairs with equals sign (key = value)
+  // - Comments starting with #
+  if (/^\s*\[[\w.-]+\]/m.test(trimmed) ||
+      /^\s*\[\[[\w.-]+\]\]/m.test(trimmed) ||
+      /^\s*[\w-]+\s*=\s*.+/m.test(trimmed)) {
+    // Try to parse as TOML to confirm
+    try {
+      const TOML = require('@iarna/toml');
+      const parsed = TOML.parse(trimmed);
+      if (parsed !== null && parsed !== undefined) {
+        return 'toml';
+      }
+    } catch (e) {
+      // Not valid TOML, continue checking
+    }
+  }
+
   // Check for YAML format
   // YAML typically has:
   // - Document separator (---) at the start

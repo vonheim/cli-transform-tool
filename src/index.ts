@@ -9,26 +9,28 @@ import { parseCSV } from './parsers/csv';
 import { parseMySQLTable } from './parsers/mysql';
 import { parseBSON } from './parsers/bson';
 import { parseYAML } from './parsers/yaml';
+import { parseTOML } from './parsers/toml';
 import { formatJSON } from './formatters/json';
 import { formatCSV } from './formatters/csv';
 import { formatBSON } from './formatters/bson';
 import { formatYAML } from './formatters/yaml';
+import { formatTOML } from './formatters/toml';
 import { transform } from './transformer';
 import { InputFormat, OutputFormat, Row } from './types';
 
 // Valid format constants for validation
-const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml'];
-const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'csv', 'tsv', 'bson', 'yaml'];
+const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml', 'toml'];
+const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'csv', 'tsv', 'bson', 'yaml', 'toml'];
 
 // Set up CLI with Commander
 const program = new Command();
 
 program
   .name('tt')
-  .description('Command-line tool for transforming JSON, CSV, BSON, YAML, and other data formats')
+  .description('Command-line tool for transforming JSON, CSV, BSON, YAML, TOML, and other data formats')
   .version('1.0.0')
-  .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml (auto-detected for text formats)')
-  .option('-o, --output-format <format>', 'Output format: json, csv, tsv, bson, yaml', 'json')
+  .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml (auto-detected for text formats)')
+  .option('-o, --output-format <format>', 'Output format: json, csv, tsv, bson, yaml, toml', 'json')
   .option('-t, --transform <code>', 'JavaScript code to transform each row')
   .addHelpText('after', `
 Examples:
@@ -50,6 +52,12 @@ Examples:
   # Convert YAML to JSON
   cat data.yaml | tt -i yaml -o json
 
+  # Convert JSON to TOML
+  cat data.json | tt -o toml
+
+  # Convert TOML to JSON
+  cat config.toml | tt -i toml -o json
+
   # Transform BSON data
   cat data.bson | tt -i bson -t 'row => ({...row, processed: true})'
 
@@ -65,6 +73,7 @@ Notes:
   - BSON Binary data is preserved as Buffers (base64 in JSON output)
   - BSON Dates are preserved as JavaScript Date objects
   - YAML supports both single documents and multi-document format (--- separator)
+  - TOML outputs arrays as array-of-tables syntax ([[data]])
 `);
 
 async function readStdin(): Promise<Buffer> {
@@ -97,6 +106,8 @@ function parseInput(input: Buffer, format: InputFormat): Row[] {
       return parseBSON(input);
     case 'yaml':
       return parseYAML(input);
+    case 'toml':
+      return parseTOML(input);
     default:
       throw new Error(`Unknown input format: ${format}`);
   }
@@ -114,6 +125,8 @@ function formatOutput(rows: Row[], format: OutputFormat): string | Buffer {
       return formatBSON(rows);
     case 'yaml':
       return formatYAML(rows);
+    case 'toml':
+      return formatTOML(rows);
     default:
       throw new Error(`Unknown output format: ${format}`);
   }
