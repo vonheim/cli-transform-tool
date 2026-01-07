@@ -11,6 +11,7 @@ import { parseBSON } from './parsers/bson';
 import { parseYAML } from './parsers/yaml';
 import { parseTOML } from './parsers/toml';
 import { formatJSON } from './formatters/json';
+import { formatJSONLines } from './formatters/jsonlines';
 import { formatCSV } from './formatters/csv';
 import { formatBSON } from './formatters/bson';
 import { formatYAML } from './formatters/yaml';
@@ -20,7 +21,7 @@ import { InputFormat, OutputFormat, Row } from './types';
 
 // Valid format constants for validation
 const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml', 'toml'];
-const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'csv', 'tsv', 'bson', 'yaml', 'toml'];
+const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'jsonlines', 'csv', 'tsv', 'bson', 'yaml', 'toml'];
 
 // Set up CLI with Commander
 const program = new Command();
@@ -30,7 +31,7 @@ program
   .description('Command-line tool for transforming JSON, CSV, BSON, YAML, TOML, and other data formats')
   .version('1.0.0')
   .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml (auto-detected for text formats)')
-  .option('-o, --output-format <format>', 'Output format: json, csv, tsv, bson, yaml, toml', 'json')
+  .option('-o, --output-format <format>', 'Output format: json, jsonlines, csv, tsv, bson, yaml, toml', 'json')
   .option('-t, --transform <code>', 'JavaScript code to transform each row')
   .addHelpText('after', `
 Examples:
@@ -39,6 +40,9 @@ Examples:
 
   # Convert CSV to JSON
   cat data.csv | tt -o json
+
+  # Convert JSON to JSON Lines
+  cat data.json | tt -o jsonlines
 
   # Convert JSON to BSON
   cat data.json | tt -o bson > data.bson
@@ -117,6 +121,8 @@ function formatOutput(rows: Row[], format: OutputFormat): string | Buffer {
   switch (format) {
     case 'json':
       return formatJSON(rows);
+    case 'jsonlines':
+      return formatJSONLines(rows);
     case 'csv':
       return formatCSV(rows);
     case 'tsv':
