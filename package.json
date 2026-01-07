@@ -1,7 +1,7 @@
 {
-  "name": "tt",
+  "name": "cli-transform-tool",
   "version": "1.0.0",
-  "description": "Command-line tool for transforming JSON, CSV, and other data formats",
+  "description": "Convert between JSON, CSV, YAML, TOML with optional JavaScript transforms",
   "main": "dist/index.js",
   "bin": {
     "tt": "./bin/tt"
