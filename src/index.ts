@@ -18,6 +18,7 @@ import { formatYAML } from './formatters/yaml';
 import { formatTOML } from './formatters/toml';
 import { transform } from './transformer';
 import { InputFormat, OutputFormat, Row } from './types';
+import { version } from '../package.json';
 
 // Valid format constants for validation
 const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml', 'toml'];
@@ -29,7 +30,7 @@ const program = new Command();
 program
   .name('tt')
   .description('Command-line tool for transforming JSON, CSV, BSON, YAML, TOML, and other data formats')
-  .version('1.0.0')
+  .version(version)
   .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml (auto-detected for text formats)')
   .option('-o, --output-format <format>', 'Output format: json, jsonlines, csv, tsv, bson, yaml, toml', 'json')
   .option('-t, --transform <code>', 'JavaScript code to transform each row')
