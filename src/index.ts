@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { stdin } from 'process';
+import { Command } from 'commander';
 import { detectFormat } from './format-detector';
 import { parseJSON } from './parsers/json';
 import { parseJSONLines } from './parsers/jsonlines';
@@ -15,61 +16,21 @@ import { formatYAML } from './formatters/yaml';
 import { transform } from './transformer';
 import { InputFormat, OutputFormat, Row } from './types';
 
-interface CliOptions {
-  inputFormat?: InputFormat;
-  outputFormat: OutputFormat;
-  transformCode?: string;
-  showHelp: boolean;
-}
+// Valid format constants for validation
+const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml'];
+const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'csv', 'tsv', 'bson', 'yaml'];
 
-function parseArgs(args: string[]): CliOptions {
-  const options: CliOptions = {
-    outputFormat: 'json',
-    showHelp: false
-  };
+// Set up CLI with Commander
+const program = new Command();
 
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-
-    switch (arg) {
-      case '-i':
-      case '--input-format':
-        options.inputFormat = args[++i] as InputFormat;
-        break;
-      case '-o':
-      case '--output-format':
-        options.outputFormat = args[++i] as OutputFormat;
-        break;
-      case '-t':
-      case '--transform':
-        options.transformCode = args[++i];
-        break;
-      case '--help':
-      case '-h':
-        options.showHelp = true;
-        break;
-    }
-  }
-
-  return options;
-}
-
-function showHelp() {
-  console.log(`
-tt - Transform Tool
-
-A command-line tool for transforming JSON, CSV, BSON, YAML, and other data formats.
-
-Usage: tt [options]
-
-Options:
-  -i, --input-format <format>   Input format: json, jsonlines, csv, mysql, bson, yaml
-                                (auto-detected for text formats, required for bson)
-  -o, --output-format <format>  Output format: json, csv, tsv, bson, yaml (default: json)
-  -t, --transform <code>        JavaScript code to transform each row
-                                Example: 'row => ({...row, doubled: row.x * 2})'
-  -h, --help                    Show this help message
-
+program
+  .name('tt')
+  .description('Command-line tool for transforming JSON, CSV, BSON, YAML, and other data formats')
+  .version('1.0.0')
+  .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml (auto-detected for text formats)')
+  .option('-o, --output-format <format>', 'Output format: json, csv, tsv, bson, yaml', 'json')
+  .option('-t, --transform <code>', 'JavaScript code to transform each row')
+  .addHelpText('after', `
 Examples:
   # Transform JSON array, adding a field
   echo '[{"x":1},{"x":2}]' | tt -t 'row => ({...row, y: row.x * 2})'
@@ -92,7 +53,7 @@ Examples:
   # Transform BSON data
   cat data.bson | tt -i bson -t 'row => ({...row, processed: true})'
 
-  # Filter rows
+  # Filter rows (return null to exclude)
   cat data.json | tt -t 'row => row.age > 18 ? row : null'
 
   # Transform MySQL output
@@ -105,7 +66,6 @@ Notes:
   - BSON Dates are preserved as JavaScript Date objects
   - YAML supports both single documents and multi-document format (--- separator)
 `);
-}
 
 async function readStdin(): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -160,12 +120,22 @@ function formatOutput(rows: Row[], format: OutputFormat): string | Buffer {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const options = parseArgs(args);
+  // Parse command-line arguments with Commander
+  program.parse();
+  const options = program.opts();
 
-  if (options.showHelp) {
-    showHelp();
-    process.exit(0);
+  // Validate input format if provided
+  if (options.inputFormat && !VALID_INPUT_FORMATS.includes(options.inputFormat)) {
+    console.error(`Error: Invalid input format: "${options.inputFormat}"`);
+    console.error(`Valid formats: ${VALID_INPUT_FORMATS.join(', ')}`);
+    process.exit(1);
+  }
+
+  // Validate output format
+  if (!VALID_OUTPUT_FORMATS.includes(options.outputFormat)) {
+    console.error(`Error: Invalid output format: "${options.outputFormat}"`);
+    console.error(`Valid formats: ${VALID_OUTPUT_FORMATS.join(', ')}`);
+    process.exit(1);
   }
 
   try {
@@ -173,19 +143,21 @@ async function main() {
     const input = await readStdin();
 
     if (input.length === 0) {
-      console.error('Error: No input provided');
+      console.error('Error: No input received. Usage: cat file.json | tt -o csv');
+      console.error('Run "tt --help" for more information.');
       process.exit(1);
     }
 
     // Detect or use specified format
     let inputFormat: InputFormat;
     if (options.inputFormat) {
-      inputFormat = options.inputFormat;
+      inputFormat = options.inputFormat as InputFormat;
     } else {
       // Auto-detection only works for text formats
       const text = input.toString('utf8');
       if (!text.trim()) {
-        console.error('Error: No input provided');
+        console.error('Error: Input is empty or contains only whitespace');
+        console.error('Run "tt --help" for more information.');
         process.exit(1);
       }
       inputFormat = detectFormat(text);
@@ -195,12 +167,12 @@ async function main() {
     let rows = parseInput(input, inputFormat);
 
     // Apply transformation if provided
-    if (options.transformCode) {
-      rows = transform(rows, options.transformCode);
+    if (options.transform) {
+      rows = transform(rows, options.transform);
     }
 
     // Format output
-    const output = formatOutput(rows, options.outputFormat);
+    const output = formatOutput(rows, options.outputFormat as OutputFormat);
 
     // Write to stdout (binary-aware)
     if (Buffer.isBuffer(output)) {
@@ -210,7 +182,9 @@ async function main() {
     }
 
   } catch (error) {
-    console.error('Error:', error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`Error: ${message}`);
+    console.error('\nRun "tt --help" for more information.');
     process.exit(1);
   }
 }
