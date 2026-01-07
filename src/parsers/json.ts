@@ -1,7 +1,8 @@
 import { Row } from '../types';
 
-export function parseJSON(input: string): Row[] {
-  const parsed = JSON.parse(input);
+export function parseJSON(input: Buffer): Row[] {
+  const text = input.toString('utf8');
+  const parsed = JSON.parse(text);
 
   // If it's already an array, return it
   if (Array.isArray(parsed)) {

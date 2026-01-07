@@ -1,7 +1,8 @@
 import { Row } from '../types';
 
-export function parseJSONLines(input: string): Row[] {
-  const lines = input.trim().split('\n').filter(line => line.trim());
+export function parseJSONLines(input: Buffer): Row[] {
+  const text = input.toString('utf8');
+  const lines = text.trim().split('\n').filter(line => line.trim());
   const rows: Row[] = [];
 
   for (const line of lines) {

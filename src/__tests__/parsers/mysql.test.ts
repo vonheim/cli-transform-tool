@@ -8,7 +8,7 @@ describe('parseMySQLTable', () => {
 | Alice | 30  |
 | Bob   | 25  |
 +-------+-----+`;
-    const result = parseMySQLTable(input);
+    const result = parseMySQLTable(Buffer.from(input));
     expect(result).toEqual([
       { name: 'Alice', age: '30' },
       { name: 'Bob', age: '25' }
@@ -22,7 +22,7 @@ describe('parseMySQLTable', () => {
 | 1 | 2 | 3 | 4 |
 | 5 | 6 | 7 | 8 |
 +---+---+---+---+`;
-    const result = parseMySQLTable(input);
+    const result = parseMySQLTable(Buffer.from(input));
     expect(result).toEqual([
       { a: '1', b: '2', c: '3', d: '4' },
       { a: '5', b: '6', c: '7', d: '8' }
@@ -35,7 +35,7 @@ describe('parseMySQLTable', () => {
 +------+-----+
 | Alice| 30  |
 +------+-----+`;
-    const result = parseMySQLTable(input);
+    const result = parseMySQLTable(Buffer.from(input));
     expect(result).toEqual([
       { name: 'Alice', age: '30' }
     ]);
@@ -48,7 +48,7 @@ describe('parseMySQLTable', () => {
 | Alice|     |
 |      | 25  |
 +------+-----+`;
-    const result = parseMySQLTable(input);
+    const result = parseMySQLTable(Buffer.from(input));
     expect(result).toEqual([
       { name: 'Alice', age: '' },
       { name: '', age: '25' }
@@ -61,7 +61,7 @@ describe('parseMySQLTable', () => {
 +------+-----+
 | Alice| 30  |
 | Bob  | 25  |`;
-    const result = parseMySQLTable(input);
+    const result = parseMySQLTable(Buffer.from(input));
     expect(result).toEqual([
       { name: 'Alice', age: '30' },
       { name: 'Bob', age: '25' }
@@ -70,12 +70,12 @@ describe('parseMySQLTable', () => {
 
   it('should throw error for no headers', () => {
     const input = `+------+-----+`;
-    expect(() => parseMySQLTable(input)).toThrow('No data found in MySQL table output');
+    expect(() => parseMySQLTable(Buffer.from(input))).toThrow('No data found in MySQL table output');
   });
 
   it('should throw error for empty input', () => {
     const input = '';
-    expect(() => parseMySQLTable(input)).toThrow();
+    expect(() => parseMySQLTable(Buffer.from(input))).toThrow();
   });
 
   it('should handle table with various whitespace', () => {
@@ -85,7 +85,7 @@ describe('parseMySQLTable', () => {
 | Alice  | 30|
 |Bob |25  |
 +------+-----+`;
-    const result = parseMySQLTable(input);
+    const result = parseMySQLTable(Buffer.from(input));
     expect(result).toEqual([
       { name: 'Alice', age: '30' },
       { name: 'Bob', age: '25' }

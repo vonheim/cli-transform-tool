@@ -1,7 +1,8 @@
 import { Row } from '../types';
 
-export function parseMySQLTable(input: string): Row[] {
-  const lines = input.trim().split('\n');
+export function parseMySQLTable(input: Buffer): Row[] {
+  const text = input.toString('utf8');
+  const lines = text.trim().split('\n');
 
   // Filter out separator lines (lines starting with +)
   const dataLines = lines.filter(line => !line.trim().startsWith('+'));

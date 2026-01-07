@@ -1,9 +1,10 @@
 import { parse } from 'csv-parse/sync';
 import { Row } from '../types';
 
-export function parseCSV(input: string): Row[] {
+export function parseCSV(input: Buffer): Row[] {
+  const text = input.toString('utf8');
   try {
-    const records = parse(input, {
+    const records = parse(text, {
       columns: true,
       skip_empty_lines: true,
       trim: true,

@@ -1,5 +1,10 @@
 import { InputFormat } from './types';
 
+/**
+ * Attempts to auto-detect the format of text input.
+ * Note: Binary formats (BSON) cannot be auto-detected and must be
+ * explicitly specified with --input-format flag.
+ */
 export function detectFormat(input: string): InputFormat {
   const trimmed = input.trim();
 

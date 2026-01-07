@@ -6,8 +6,10 @@ import { parseJSON } from './parsers/json';
 import { parseJSONLines } from './parsers/jsonlines';
 import { parseCSV } from './parsers/csv';
 import { parseMySQLTable } from './parsers/mysql';
+import { parseBSON } from './parsers/bson';
 import { formatJSON } from './formatters/json';
 import { formatCSV } from './formatters/csv';
+import { formatBSON } from './formatters/bson';
 import { transform } from './transformer';
 import { InputFormat, OutputFormat, Row } from './types';
 
@@ -54,14 +56,14 @@ function showHelp() {
   console.log(`
 tt - Transform Tool
 
-A command-line tool for transforming JSON, CSV, and other data formats.
+A command-line tool for transforming JSON, CSV, BSON, and other data formats.
 
 Usage: tt [options]
 
 Options:
-  -i, --input-format <format>   Input format: json, jsonlines, csv, mysql
-                                (auto-detected if not specified)
-  -o, --output-format <format>  Output format: json, csv, tsv (default: json)
+  -i, --input-format <format>   Input format: json, jsonlines, csv, mysql, bson
+                                (auto-detected for text formats, required for bson)
+  -o, --output-format <format>  Output format: json, csv, tsv, bson (default: json)
   -t, --transform <code>        JavaScript code to transform each row
                                 Example: 'row => ({...row, doubled: row.x * 2})'
   -h, --help                    Show this help message
@@ -73,33 +75,46 @@ Examples:
   # Convert CSV to JSON
   cat data.csv | tt -o json
 
+  # Convert JSON to BSON
+  cat data.json | tt -o bson > data.bson
+
+  # Convert BSON to JSON
+  cat data.bson | tt -i bson -o json
+
+  # Transform BSON data
+  cat data.bson | tt -i bson -t 'row => ({...row, processed: true})'
+
   # Filter rows
   cat data.json | tt -t 'row => row.age > 18 ? row : null'
 
   # Transform MySQL output
   mysql -e "SELECT * FROM users" | tt -i mysql -o json
+
+Notes:
+  - BSON input must be specified with --input-format bson (cannot auto-detect)
+  - BSON ObjectIds are converted to hex strings
+  - BSON Binary data is preserved as Buffers (base64 in JSON output)
+  - BSON Dates are preserved as JavaScript Date objects
 `);
 }
 
-async function readStdin(): Promise<string> {
+async function readStdin(): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    let data = '';
-
-    stdin.setEncoding('utf8');
+    const chunks: Buffer[] = [];
 
     stdin.on('data', chunk => {
-      data += chunk;
+      chunks.push(Buffer.from(chunk));
     });
 
     stdin.on('end', () => {
-      resolve(data);
+      resolve(Buffer.concat(chunks));
     });
 
     stdin.on('error', reject);
   });
 }
 
-function parseInput(input: string, format: InputFormat): Row[] {
+function parseInput(input: Buffer, format: InputFormat): Row[] {
   switch (format) {
     case 'json':
       return parseJSON(input);
@@ -109,12 +124,14 @@ function parseInput(input: string, format: InputFormat): Row[] {
       return parseCSV(input);
     case 'mysql':
       return parseMySQLTable(input);
+    case 'bson':
+      return parseBSON(input);
     default:
       throw new Error(`Unknown input format: ${format}`);
   }
 }
 
-function formatOutput(rows: Row[], format: OutputFormat): string {
+function formatOutput(rows: Row[], format: OutputFormat): string | Buffer {
   switch (format) {
     case 'json':
       return formatJSON(rows);
@@ -122,6 +139,8 @@ function formatOutput(rows: Row[], format: OutputFormat): string {
       return formatCSV(rows);
     case 'tsv':
       return formatCSV(rows, "\t");
+    case 'bson':
+      return formatBSON(rows);
     default:
       throw new Error(`Unknown output format: ${format}`);
   }
@@ -140,13 +159,24 @@ async function main() {
     // Read input from stdin
     const input = await readStdin();
 
-    if (!input.trim()) {
+    if (input.length === 0) {
       console.error('Error: No input provided');
       process.exit(1);
     }
 
     // Detect or use specified format
-    const inputFormat = options.inputFormat || detectFormat(input);
+    let inputFormat: InputFormat;
+    if (options.inputFormat) {
+      inputFormat = options.inputFormat;
+    } else {
+      // Auto-detection only works for text formats
+      const text = input.toString('utf8');
+      if (!text.trim()) {
+        console.error('Error: No input provided');
+        process.exit(1);
+      }
+      inputFormat = detectFormat(text);
+    }
 
     // Parse input
     let rows = parseInput(input, inputFormat);
@@ -159,8 +189,12 @@ async function main() {
     // Format output
     const output = formatOutput(rows, options.outputFormat);
 
-    // Write to stdout
-    console.log(output);
+    // Write to stdout (binary-aware)
+    if (Buffer.isBuffer(output)) {
+      process.stdout.write(output);
+    } else {
+      console.log(output);
+    }
 
   } catch (error) {
     console.error('Error:', error instanceof Error ? error.message : String(error));
