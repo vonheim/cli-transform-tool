@@ -7,9 +7,11 @@ import { parseJSONLines } from './parsers/jsonlines';
 import { parseCSV } from './parsers/csv';
 import { parseMySQLTable } from './parsers/mysql';
 import { parseBSON } from './parsers/bson';
+import { parseYAML } from './parsers/yaml';
 import { formatJSON } from './formatters/json';
 import { formatCSV } from './formatters/csv';
 import { formatBSON } from './formatters/bson';
+import { formatYAML } from './formatters/yaml';
 import { transform } from './transformer';
 import { InputFormat, OutputFormat, Row } from './types';
 
@@ -56,14 +58,14 @@ function showHelp() {
   console.log(`
 tt - Transform Tool
 
-A command-line tool for transforming JSON, CSV, BSON, and other data formats.
+A command-line tool for transforming JSON, CSV, BSON, YAML, and other data formats.
 
 Usage: tt [options]
 
 Options:
-  -i, --input-format <format>   Input format: json, jsonlines, csv, mysql, bson
+  -i, --input-format <format>   Input format: json, jsonlines, csv, mysql, bson, yaml
                                 (auto-detected for text formats, required for bson)
-  -o, --output-format <format>  Output format: json, csv, tsv, bson (default: json)
+  -o, --output-format <format>  Output format: json, csv, tsv, bson, yaml (default: json)
   -t, --transform <code>        JavaScript code to transform each row
                                 Example: 'row => ({...row, doubled: row.x * 2})'
   -h, --help                    Show this help message
@@ -81,6 +83,12 @@ Examples:
   # Convert BSON to JSON
   cat data.bson | tt -i bson -o json
 
+  # Convert JSON to YAML
+  cat data.json | tt -o yaml
+
+  # Convert YAML to JSON
+  cat data.yaml | tt -i yaml -o json
+
   # Transform BSON data
   cat data.bson | tt -i bson -t 'row => ({...row, processed: true})'
 
@@ -95,6 +103,7 @@ Notes:
   - BSON ObjectIds are converted to hex strings
   - BSON Binary data is preserved as Buffers (base64 in JSON output)
   - BSON Dates are preserved as JavaScript Date objects
+  - YAML supports both single documents and multi-document format (--- separator)
 `);
 }
 
@@ -126,6 +135,8 @@ function parseInput(input: Buffer, format: InputFormat): Row[] {
       return parseMySQLTable(input);
     case 'bson':
       return parseBSON(input);
+    case 'yaml':
+      return parseYAML(input);
     default:
       throw new Error(`Unknown input format: ${format}`);
   }
@@ -141,6 +152,8 @@ function formatOutput(rows: Row[], format: OutputFormat): string | Buffer {
       return formatCSV(rows, "\t");
     case 'bson':
       return formatBSON(rows);
+    case 'yaml':
+      return formatYAML(rows);
     default:
       throw new Error(`Unknown output format: ${format}`);
   }

@@ -45,6 +45,27 @@ export function detectFormat(input: string): InputFormat {
     }
   }
 
+  // Check for YAML format
+  // YAML typically has:
+  // - Document separator (---) at the start
+  // - Key-value pairs with colons (key: value)
+  // - List items with dashes (- item)
+  // - Indentation-based structure
+  if (trimmed.startsWith('---') ||
+      /^[\w-]+:\s*.+/m.test(trimmed) ||
+      /^\s*-\s+\w+/m.test(trimmed)) {
+    // Try to parse as YAML to confirm
+    try {
+      const yaml = require('js-yaml');
+      const parsed = yaml.load(trimmed);
+      if (parsed !== null && parsed !== undefined) {
+        return 'yaml';
+      }
+    } catch (e) {
+      // Not valid YAML, continue checking
+    }
+  }
+
   // Check for CSV (look for consistent delimiters)
   const firstLines = lines.slice(0, 5);
   if (firstLines.length > 0) {
