@@ -1,5 +1,5 @@
 export type InputFormat = 'json' | 'jsonlines' | 'csv' | 'mysql' | 'bson' | 'yaml' | 'toml' | 'excel';
-export type OutputFormat = 'json' | 'jsonlines' | 'csv' | 'tsv' | 'bson' | 'yaml' | 'toml';
+export type OutputFormat = 'json' | 'jsonlines' | 'csv' | 'tsv' | 'bson' | 'yaml' | 'toml' | 'excel';
 
 export type Row = Record<string, any>;
 

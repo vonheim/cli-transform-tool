@@ -17,13 +17,14 @@ import { formatCSV } from './formatters/csv';
 import { formatBSON } from './formatters/bson';
 import { formatYAML } from './formatters/yaml';
 import { formatTOML } from './formatters/toml';
+import { formatExcel } from './formatters/excel';
 import { transform } from './transformer';
 import { InputFormat, OutputFormat, Row } from './types';
 import { version } from '../package.json';
 
 // Valid format constants for validation
 const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml', 'toml', 'excel'];
-const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'jsonlines', 'csv', 'tsv', 'bson', 'yaml', 'toml'];
+const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'jsonlines', 'csv', 'tsv', 'bson', 'yaml', 'toml', 'excel'];
 
 // Set up CLI with Commander
 const program = new Command();
@@ -33,7 +34,7 @@ program
   .description('Command-line tool for transforming JSON, CSV, BSON, YAML, TOML, and other data formats')
   .version(version)
   .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml, excel (auto-detected for text formats)')
-  .option('-o, --output-format <format>', 'Output format: json, jsonlines, csv, tsv, bson, yaml, toml', 'json')
+  .option('-o, --output-format <format>', 'Output format: json, jsonlines, csv, tsv, bson, yaml, toml, excel', 'json')
   .option('-t, --transform <code>', 'JavaScript code to transform each row')
   .addHelpText('after', `
 Examples:
@@ -76,6 +77,9 @@ Examples:
   # Convert Excel to CSV
   cat data.xlsx | tt -i excel -o csv
 
+  # Convert JSON to Excel
+  cat data.json | tt -o excel > data.xlsx
+
   # Transform MySQL output
   mysql -e "SELECT * FROM users" | tt -i mysql -o json
 
@@ -88,6 +92,7 @@ Notes:
   - TOML outputs arrays as array-of-tables syntax ([[data]])
   - Excel input must be specified with --input-format excel (cannot auto-detect)
   - Excel reads the first sheet; dates are preserved as JavaScript Date objects
+  - Excel output writes all rows to a single sheet named "Sheet1"
 `);
 
 async function readStdin(): Promise<Buffer> {
@@ -145,6 +150,8 @@ function formatOutput(rows: Row[], format: OutputFormat): string | Buffer {
       return formatYAML(rows);
     case 'toml':
       return formatTOML(rows);
+    case 'excel':
+      return formatExcel(rows);
     default:
       throw new Error(`Unknown output format: ${format}`);
   }
