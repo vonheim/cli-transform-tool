@@ -1,4 +1,33 @@
+import * as XLSX from 'xlsx';
 import { InputFormat } from './types';
+
+/**
+ * Attempts to auto-detect a binary input format by inspecting magic bytes.
+ * Excel files are ZIP archives, so a ZIP signature is confirmed by actually
+ * reading it as a workbook (to avoid misdetecting other ZIP-based files).
+ * Note: BSON cannot be auto-detected and must be specified with --input-format.
+ */
+export function detectBinaryFormat(input: Buffer): InputFormat | null {
+  const isZipSignature = input.length >= 4 &&
+    input[0] === 0x50 && input[1] === 0x4b &&
+    (input[2] === 0x03 || input[2] === 0x05 || input[2] === 0x07) &&
+    (input[3] === 0x04 || input[3] === 0x06 || input[3] === 0x08);
+
+  if (!isZipSignature) {
+    return null;
+  }
+
+  try {
+    const workbook = XLSX.read(input, { type: 'buffer' });
+    if (workbook.SheetNames.length > 0) {
+      return 'excel';
+    }
+  } catch (e) {
+    // Not a valid Excel file
+  }
+
+  return null;
+}
 
 /**
  * Attempts to auto-detect the format of text input.

@@ -1,4 +1,5 @@
-import { detectFormat } from '../format-detector';
+import { detectFormat, detectBinaryFormat } from '../format-detector';
+import * as XLSX from 'xlsx';
 
 describe('detectFormat', () => {
   describe('JSON detection', () => {
@@ -85,5 +86,33 @@ describe('detectFormat', () => {
     it('should throw error for unrecognizable format', () => {
       expect(() => detectFormat('random text that is not any format')).toThrow('Unable to detect input format');
     });
+  });
+});
+
+describe('detectBinaryFormat', () => {
+  it('should detect an Excel workbook', () => {
+    const workbook = XLSX.utils.book_new();
+    const sheet = XLSX.utils.json_to_sheet([{ a: 1 }]);
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Sheet1');
+    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
+
+    expect(detectBinaryFormat(buffer)).toBe('excel');
+  });
+
+  it('should return null for plain text', () => {
+    expect(detectBinaryFormat(Buffer.from('[{"a":1}]'))).toBeNull();
+  });
+
+  it('should return null for a buffer too short to have a signature', () => {
+    expect(detectBinaryFormat(Buffer.from([0x50, 0x4b]))).toBeNull();
+  });
+
+  it('should return null for a ZIP-like signature that is not a valid workbook', () => {
+    const buffer = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0xff, 0xff, 0xff, 0xff]);
+    expect(detectBinaryFormat(buffer)).toBeNull();
+  });
+
+  it('should return null for an empty buffer', () => {
+    expect(detectBinaryFormat(Buffer.alloc(0))).toBeNull();
   });
 });

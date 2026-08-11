@@ -2,7 +2,7 @@
 
 import { stdin } from 'process';
 import { Command } from 'commander';
-import { detectFormat } from './format-detector';
+import { detectFormat, detectBinaryFormat } from './format-detector';
 import { parseJSON } from './parsers/json';
 import { parseJSONLines } from './parsers/jsonlines';
 import { parseCSV } from './parsers/csv';
@@ -33,7 +33,7 @@ program
   .name('tt')
   .description('Command-line tool for transforming JSON, CSV, BSON, YAML, TOML, and other data formats')
   .version(version)
-  .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml, excel (auto-detected for text formats)')
+  .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml, excel (auto-detected for text formats and excel)')
   .option('-o, --output-format <format>', 'Output format: json, jsonlines, csv, tsv, bson, yaml, toml, excel', 'json')
   .option('-t, --transform <code>', 'JavaScript code to transform each row')
   .addHelpText('after', `
@@ -71,11 +71,11 @@ Examples:
   # Filter rows (return null to exclude)
   cat data.json | tt -t 'row => row.age > 18 ? row : null'
 
-  # Convert Excel to JSON (reads first sheet)
-  cat data.xlsx | tt -i excel -o json
+  # Convert Excel to JSON (auto-detected, reads first sheet)
+  cat data.xlsx | tt -o json
 
   # Convert Excel to CSV
-  cat data.xlsx | tt -i excel -o csv
+  cat data.xlsx | tt -o csv
 
   # Convert JSON to Excel
   cat data.json | tt -o excel > data.xlsx
@@ -90,7 +90,7 @@ Notes:
   - BSON Dates are preserved as JavaScript Date objects
   - YAML supports both single documents and multi-document format (--- separator)
   - TOML outputs arrays as array-of-tables syntax ([[data]])
-  - Excel input must be specified with --input-format excel (cannot auto-detect)
+  - Excel input is auto-detected from its ZIP signature (--input-format excel also works)
   - Excel reads the first sheet; dates are preserved as JavaScript Date objects
   - Excel output writes all rows to a single sheet named "Sheet1"
 `);
@@ -191,14 +191,19 @@ async function main() {
     if (options.inputFormat) {
       inputFormat = options.inputFormat as InputFormat;
     } else {
-      // Auto-detection only works for text formats
-      const text = input.toString('utf8');
-      if (!text.trim()) {
-        console.error('Error: Input is empty or contains only whitespace');
-        console.error('Run "tt --help" for more information.');
-        process.exit(1);
+      const binaryFormat = detectBinaryFormat(input);
+      if (binaryFormat) {
+        inputFormat = binaryFormat;
+      } else {
+        // Fall back to text-based detection
+        const text = input.toString('utf8');
+        if (!text.trim()) {
+          console.error('Error: Input is empty or contains only whitespace');
+          console.error('Run "tt --help" for more information.');
+          process.exit(1);
+        }
+        inputFormat = detectFormat(text);
       }
-      inputFormat = detectFormat(text);
     }
 
     // Parse input
