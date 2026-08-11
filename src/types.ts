@@ -1,4 +1,4 @@
-export type InputFormat = 'json' | 'jsonlines' | 'csv' | 'mysql' | 'bson' | 'yaml' | 'toml';
+export type InputFormat = 'json' | 'jsonlines' | 'csv' | 'mysql' | 'bson' | 'yaml' | 'toml' | 'excel';
 export type OutputFormat = 'json' | 'jsonlines' | 'csv' | 'tsv' | 'bson' | 'yaml' | 'toml';
 
 export type Row = Record<string, any>;
@@ -16,6 +16,7 @@ export const FORMAT_METADATA: Record<string, FormatMetadata> = {
   bson: { isBinary: true },
   yaml: { isBinary: false },
   toml: { isBinary: false },
+  excel: { isBinary: true },
 };
 
 export interface ParseOptions {

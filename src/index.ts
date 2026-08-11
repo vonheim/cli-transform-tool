@@ -10,6 +10,7 @@ import { parseMySQLTable } from './parsers/mysql';
 import { parseBSON } from './parsers/bson';
 import { parseYAML } from './parsers/yaml';
 import { parseTOML } from './parsers/toml';
+import { parseExcel } from './parsers/excel';
 import { formatJSON } from './formatters/json';
 import { formatJSONLines } from './formatters/jsonlines';
 import { formatCSV } from './formatters/csv';
@@ -21,7 +22,7 @@ import { InputFormat, OutputFormat, Row } from './types';
 import { version } from '../package.json';
 
 // Valid format constants for validation
-const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml', 'toml'];
+const VALID_INPUT_FORMATS: readonly InputFormat[] = ['json', 'jsonlines', 'csv', 'mysql', 'bson', 'yaml', 'toml', 'excel'];
 const VALID_OUTPUT_FORMATS: readonly OutputFormat[] = ['json', 'jsonlines', 'csv', 'tsv', 'bson', 'yaml', 'toml'];
 
 // Set up CLI with Commander
@@ -31,7 +32,7 @@ program
   .name('tt')
   .description('Command-line tool for transforming JSON, CSV, BSON, YAML, TOML, and other data formats')
   .version(version)
-  .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml (auto-detected for text formats)')
+  .option('-i, --input-format <format>', 'Input format: json, jsonlines, csv, mysql, bson, yaml, toml, excel (auto-detected for text formats)')
   .option('-o, --output-format <format>', 'Output format: json, jsonlines, csv, tsv, bson, yaml, toml', 'json')
   .option('-t, --transform <code>', 'JavaScript code to transform each row')
   .addHelpText('after', `
@@ -69,6 +70,12 @@ Examples:
   # Filter rows (return null to exclude)
   cat data.json | tt -t 'row => row.age > 18 ? row : null'
 
+  # Convert Excel to JSON (reads first sheet)
+  cat data.xlsx | tt -i excel -o json
+
+  # Convert Excel to CSV
+  cat data.xlsx | tt -i excel -o csv
+
   # Transform MySQL output
   mysql -e "SELECT * FROM users" | tt -i mysql -o json
 
@@ -79,6 +86,8 @@ Notes:
   - BSON Dates are preserved as JavaScript Date objects
   - YAML supports both single documents and multi-document format (--- separator)
   - TOML outputs arrays as array-of-tables syntax ([[data]])
+  - Excel input must be specified with --input-format excel (cannot auto-detect)
+  - Excel reads the first sheet; dates are preserved as JavaScript Date objects
 `);
 
 async function readStdin(): Promise<Buffer> {
@@ -113,6 +122,8 @@ function parseInput(input: Buffer, format: InputFormat): Row[] {
       return parseYAML(input);
     case 'toml':
       return parseTOML(input);
+    case 'excel':
+      return parseExcel(input);
     default:
       throw new Error(`Unknown input format: ${format}`);
   }
